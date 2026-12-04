@@ -1,0 +1,74 @@
+# Referenzwerte aus dem MMT-Indikator "IVB & Extension Levels v3.2.5"
+# (Session 14:30–21:00 UTC, Lookback 10, Breakout Confirmation Touch).
+# Abgelesen aus Screenshots. Fehlende Werte (nicht im Bild) = null.
+# Weitere Tage einfach im selben Format ergänzen.
+"2026-11-30":
+  ivb_high: 59558.8
+  ivb_mid: 59284.5
+  ivb_low: 59010.2
+  prot_dn: 58772.4
+  ext_avg_dn: 58079.3
+  std1_dn: 56966.9
+  std2_dn: 55854.5
+  std3_dn: 54742.1
+  pd_ivb_high: 60166.9
+  pd_ivb_mid: 59877.0
+  pd_ivb_low: 59587.1
+"2026-12-01":
+  ivb_high: 60848.0
+  ivb_mid: 60479.9
+  ivb_low: 60111.8
+  prot_up: 61167.1
+  ext_avg_up: 61856.2
+  std1_up: 62737.0
+  std2_up: 63617.8
+  std3_up: 64498.6
+  pd_ivb_high: 59558.8
+  pd_ivb_mid: 59284.5
+  pd_ivb_low: 59010.2
+"2026-12-02":
+  ivb_high: 59666.8
+  ivb_mid: 59497.4
+  ivb_low: 59328.0
+  prot_up: 59843.1
+  prot_dn: 59151.7
+  ext_avg_up: 60139.9
+  ext_avg_dn: 58854.9
+  std1_up: 60536.8
+  std1_dn: 58458.0
+  std2_up: 60933.6
+  std2_dn: 58061.2
+  std3_up: 61330.5
+  std3_dn: 57664.3
+  pd_ivb_high: 60848.0
+  pd_ivb_mid: 60479.9
+  pd_ivb_low: 60111.8
+"2026-12-03":
+  ivb_high: 53762.0
+  ivb_mid: 53191.0
+  ivb_low: 52620.0
+  prot_up: 54311.4
+  prot_dn: 52070.6
+  ext_avg_up: 55135.6
+  ext_avg_dn: 51246.4
+  std1_up: 56077.6
+  std1_dn: 50304.4
+  std2_up: 57019.7
+  std2_dn: 49362.3
+  std3_up: 57961.7
+  std3_dn: 48420.3
+  pd_ivb_high: 59666.8
+  pd_ivb_mid: 59497.4
+  pd_ivb_low: 59328.0
+"2026-12-04":
+  ivb_high: 52169.5
+  ivb_mid: 51716.7
+  ivb_low: 51263.8
+  prot_dn: 50828.1
+  ext_avg_dn: 50202.1
+  std1_dn: 49467.7
+  std2_dn: 48733.3
+  std3_dn: 47998.9
+  pd_ivb_high: 53762.0
+  pd_ivb_mid: 53191.0
+  pd_ivb_low: 52620.0
