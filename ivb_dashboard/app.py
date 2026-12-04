@@ -1,0 +1,14 @@
+"""IVB-Dashboard für BTCUSDT-Perps.
+
+Start:  streamlit run app.py   (Server: 0.0.0.0:8501, siehe .streamlit/config.toml)
+"""
+import streamlit as st
+
+from ivb.app_state import page_setup
+
+page_setup("Dashboard")
+pages = [
+    st.Page("views/heute.py", title="Heute", icon="📈", default=True),
+    st.Page("views/validierung.py", title="Validierung", icon="✅", url_path="validierung"),
+]
+st.navigation(pages).run()
