@@ -12,7 +12,7 @@ data:
 session:
   # new_york  : 09:30–16:00 America/New_York (Sommer-/Winterzeit automatisch)
   # fixed_utc : feste UTC-Zeiten (so rechnet der MMT-Indikator, z. B. 14:30–21:00)
-  mode: new_york
+  mode: fixed_utc                 # fixed_utc = wie MMT (14:30–21:00 UTC) | new_york = 09:30–16:00 NY (DST)
   tz: America/New_York
   open: "09:30"
   close: "16:00"
@@ -24,13 +24,13 @@ ivb:
   minutes: 15                     # Länge der IVB ab Session-Open
 
 levels:
-  lookback: 10                    # N abgeschlossene Sessions für EXT AVG / STD
-  prot_factor: 0.5                # PROT = IVB-Rand ± Faktor × Breite
+  lookback: 11                    # N abgeschlossene Sessions für EXT AVG / STD (11 = nächste Annäherung an MMT)
+  prot_factor: 0.42               # PROT = IVB-Rand ± Faktor × Breite (MMT kalibriert selbst, Ø ≈ 0,42)
   # Extensions:
   ext_unit: width                 # width = in IVB-Breiten, dollar = in $
-  ext_pool: separate              # separate = UP/DN getrennt, pooled = beide Seiten gemeinsam
-  ext_include_zero: true          # Sessions ohne Ausbruch auf der Seite zählen mit 0
-  ext_ddof: 1                     # 1 = Stichproben-Std, 0 = Populations-Std
+  ext_pool: pooled                # separate = UP/DN getrennt, pooled = beide Seiten gemeinsam
+  ext_include_zero: false         # Sessions ohne Ausbruch auf der Seite zählen mit 0
+  ext_ddof: 0                     # 1 = Stichproben-Std, 0 = Populations-Std
 
 scenario:
   accept_bars: 2                  # K aufeinanderfolgende 15m-Closes jenseits PROT

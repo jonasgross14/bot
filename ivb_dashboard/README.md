@@ -3,8 +3,9 @@
 Interaktives Streamlit-Dashboard für das IVB-Setup (Initial Value Balance) auf BTCUSDT
 (Binance USDⓈ-M Futures, 1m-Klines ab 2020).
 
-> **Ausbaustand:** Stufe 1 – Daten-Download, Level-Berechnung, Seite **Validierung**.
-> Die Seiten *Heute* (vollständig), *Statistik*, *Backtest* und *Sessions* folgen nach dem MMT-Abgleich.
+> **Datenbasis:** Standardmäßig werten Statistik, Backtest, Sessions und die Vergleichsfälle auf *Heute*
+> **nur Sessions mit eingetragenen MMT-Werten** aus (Schalter unter ⚙️ Definitionen). Die übrige Historie
+> hat nur angenäherte Levels und lässt sich bei Bedarf zuschalten.
 
 ---
 
@@ -89,10 +90,35 @@ Varianten der EXT-Statistik:
 
 ## Seiten
 
-| Seite | Inhalt | Stand |
-|---|---|---|
-| 📈 Heute | 5m-Chart der letzten/heutigen Session mit allen Levels | Basis (Ausbau folgt) |
-| ✅ Validierung | Tabelle der letzten Sessions (IVB, PROT, EXT AVG, STD-1/2/3, PD IVB), CSV-Export, Abgleich mit MMT-Referenzwerten, Chart je Session | fertig |
+| Seite | Inhalt |
+|---|---|
+| 📈 Heute | Schlagzeile (Lage + Wahrscheinlichkeit für das nächste Ziel), Kennzahlen (Breite, Perzentil, PD-Lage, Status, Level-Quelle), Level-Liste mit Berührungs-Wahrscheinlichkeit bis Session-Ende, 5m-Chart mit Prognose-Fächer aus Vergleichs-Sessions, Szenario-Quoten A–G, Quoten für EXT AVG/STD-1/STD-2 mit Median-Zeit, Rücklauf in die IVB. Vergangene Tage mit Uhrzeit-Regler (ohne Blick in die Zukunft), optional „Rest der Session zeigen“. |
+| 📊 Statistik | Filter (Zeitraum, Quintil, Wochentag, PD-Lage, Konfluenz), Szenario-Häufigkeit, Verhalten an jedem Level (berührt / weiter / zurück in IVB), Fade-Quote an EXT AVG, Zeit vom PROT-Stich bis zum Ziel, Stabilität je Jahr. |
+| 🧪 Backtest | Regeln B/C/D, 1m-Ausführung, Kosten in R, In-/Out-of-Sample, Equity in R, Trade-Liste mit Mini-Chart. |
+| 🗂️ Sessions | Alle Sessions mit Levels und Szenario, filter- und sortierbar, CSV, Chart per Klick. |
+| ✅ Validierung | Levels der letzten Sessions, Abgleich mit MMT, **MMT-Werte eintragen**. |
+
+### Szenarien
+
+Priorität von oben nach unten: **E** beide Seiten PROT berührt · **A** keine Seite · **D** STD-2 erreicht ·
+**B** Akzeptanz ohne Rücklauf · **F** Akzeptanz, danach Rücklauf · **C** PROT gestochen ohne Akzeptanz,
+15m-Close zurück in der IVB · **G** sonst. Akzeptanz = K aufeinanderfolgende 15m-Closes jenseits PROT
+(15m-Kerzen ab IVB-Ende). Rücklauf = 1m-Close in der IVB (umschaltbar).
+
+### Vergleichsfälle („Heute“)
+
+Abgeschlossene Sessions **vor** dem betrachteten Tag, optional mit gleichem Breiten-Quintil, gleicher
+Lage zur Vortags-IVB und gleichem Status zur selben Uhrzeit (gebrochene Seite × Akzeptanz × höchstes
+erreichtes EXT-Level, nur Ereignisse vor dem Snapshot). Unter 30 Fällen wird gewarnt.
+
+### Backtest-Regeln
+
+* **B:** nach Akzeptanz Limit beim ersten Retest von PROT, SL IVB-Rand (oder Mitte), TP EXT AVG.
+* **C:** nach PROT-Stich ohne Akzeptanz Entry zum Close der ersten 15m-Kerze zurück in der IVB, gegen den
+  Ausbruch; SL jenseits des Ausbruch-Extrems, TP IVB-Mitte oder Gegenseite.
+* **D:** Limit-Fade bei Berührung von EXT AVG, SL STD-1, TP PROT oder IVB-Rand.
+* In der Entry-Minute zählt nur der SL; SL und TP in derselben Minute = SL; Glattstellung zum Session-Ende;
+  eine Position zur Zeit; Kosten je Seite in % (Standard 0,015 % + 0,01 % Slippage), in R umgerechnet.
 
 ### MMT-Abgleich
 

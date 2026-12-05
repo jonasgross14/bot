@@ -42,7 +42,7 @@ def resample(df1m: pd.DataFrame, minutes: int) -> pd.DataFrame:
 def base_layout(fig: go.Figure, height: int = 640, tz: str = "UTC") -> go.Figure:
     fig.update_layout(
         template="plotly_dark", paper_bgcolor=BG, plot_bgcolor=BG, height=height,
-        margin=dict(l=10, r=150, t=40, b=10), font=dict(color=TEXT, size=13),
+        margin=dict(l=10, r=210, t=40, b=10), font=dict(color=TEXT, size=13),
         xaxis_rangeslider_visible=False, showlegend=False, dragmode="pan", hovermode="x unified",
     )
     fig.update_xaxes(gridcolor=GRID, showspikes=True, spikemode="across", spikethickness=1)
@@ -53,17 +53,37 @@ def base_layout(fig: go.Figure, height: int = 640, tz: str = "UTC") -> go.Figure
 def session_chart(df1m: pd.DataFrame, row: pd.Series, tz: str, session_minutes: int,
                   tf: int = 5, before_min: int = 90, after_min: int = 0,
                   levels: list[str] | None = None, height: int = 640,
-                  markers: list[dict] | None = None, title: str | None = None) -> go.Figure:
-    """Kerzen einer Session (Zeitachse in ``tz``) mit Levels als Linien ab Session-Open."""
+                  markers: list[dict] | None = None, title: str | None = None,
+                  upto_m: int | None = None, label_extra: dict[str, str] | None = None,
+                  ghost_rest: bool = False) -> go.Figure:
+    """Kerzen einer Session (Zeitachse in ``tz``) mit Levels als Linien ab Session-Open.
+
+    ``upto_m``: nur Kerzen bis zu dieser Session-Minute (Rückblick „wie damals“);
+    ``ghost_rest``: den Rest der Session blass dahinter zeigen.
+    ``label_extra``: Zusatztext je Level-Schlüssel (z. B. Wahrscheinlichkeit).
+    """
     start = row["open_utc"] - pd.Timedelta(minutes=before_min)
     end = row["open_utc"] + pd.Timedelta(minutes=session_minutes + after_min)
     d = df1m[(df1m["ts"] >= start) & (df1m["ts"] < end)]
+    rest = None
+    if upto_m is not None:
+        cut = row["open_utc"] + pd.Timedelta(minutes=upto_m)
+        rest = d[d["ts"] >= cut]
+        d = d[d["ts"] < cut]
     c = resample(d, tf)
     x = c["ts"].dt.tz_convert(tz).dt.tz_localize(None)
     fig = go.Figure(go.Candlestick(
         x=x, open=c["open"], high=c["high"], low=c["low"], close=c["close"],
         increasing=dict(line=dict(color="#D9D9D9"), fillcolor="#D9D9D9"),
         decreasing=dict(line=dict(color="#7A7F8A"), fillcolor="#3A3F4A"), name="BTCUSDT"))
+    if rest is not None and ghost_rest and len(rest):
+        cr = resample(rest, tf)
+        xr = cr["ts"].dt.tz_convert(tz).dt.tz_localize(None)
+        fig.add_trace(go.Candlestick(
+            x=xr, open=cr["open"], high=cr["high"], low=cr["low"], close=cr["close"], opacity=0.35,
+            increasing=dict(line=dict(color="#8A8F99"), fillcolor="#8A8F99"),
+            decreasing=dict(line=dict(color="#555B66"), fillcolor="#2A2F38"), name="danach"))
+        c = pd.concat([c, cr])
     x0 = row["open_utc"].tz_convert(tz).tz_localize(None)
     x1 = (row["open_utc"] + pd.Timedelta(minutes=session_minutes)).tz_convert(tz).tz_localize(None)
     xi = (row["open_utc"] + pd.Timedelta(minutes=15)).tz_convert(tz).tz_localize(None)
@@ -84,7 +104,8 @@ def session_chart(df1m: pd.DataFrame, row: pd.Series, tz: str, session_minutes: 
         fig.add_shape(type="line", x0=x0, x1=x1, y0=v, y1=v, line=dict(color=color, dash=dash, width=width))
         y_lab = v if last_y is None or v - last_y >= gap else last_y + gap
         last_y = y_lab
-        fig.add_annotation(x=x1, y=y_lab, xref="x", yref="y", text=f"{label} {v:,.1f}", showarrow=False,
+        extra = (label_extra or {}).get(k, "")
+        fig.add_annotation(x=x1, y=y_lab, xref="x", yref="y", text=f"{label} {v:,.1f}{extra}", showarrow=False,
                            xanchor="left", font=dict(color=color, size=11), xshift=4)
     for m in markers or []:
         fig.add_trace(go.Scatter(x=[m["x"]], y=[m["y"]], mode="markers+text", text=[m.get("text", "")],
@@ -97,3 +118,20 @@ def session_chart(df1m: pd.DataFrame, row: pd.Series, tz: str, session_minutes: 
         fig.update_layout(title=dict(text=title, x=0.01, font=dict(size=15)))
     fig.update_xaxes(range=[x.min() if len(x) else x0, x1 + pd.Timedelta(minutes=5)])
     return fig
+
+
+def add_fan(fig: go.Figure, fan: pd.DataFrame, open_utc: pd.Timestamp, tz: str, base: float, width: float,
+            tf: int = 5) -> None:
+    """Prognose-Fächer aus Vergleichs-Sessions: 10–90 % („meist hier“), 25–75 % („Hälfte hier“), Median."""
+    f = fan.iloc[::tf] if tf > 1 else fan
+    if fan.index[-1] not in f.index:
+        f = pd.concat([f, fan.iloc[[-1]]])
+    x = [(open_utc + pd.Timedelta(minutes=int(m) + 1)).tz_convert(tz).tz_localize(None) for m in f.index]
+    y = {c: base + f[c].to_numpy() * width for c in f.columns}
+    for lo, hi, col, name in [("q10", "q90", "rgba(120,160,255,0.10)", "meist hier (10–90 %)"),
+                              ("q25", "q75", "rgba(120,160,255,0.20)", "Hälfte hier (25–75 %)")]:
+        fig.add_trace(go.Scatter(x=x, y=y[hi], mode="lines", line=dict(width=0), hoverinfo="skip", showlegend=False))
+        fig.add_trace(go.Scatter(x=x, y=y[lo], mode="lines", line=dict(width=0), fill="tonexty", fillcolor=col,
+                                 name=name, hovertemplate=f"{name}: %{{y:,.0f}}<extra></extra>"))
+    fig.add_trace(go.Scatter(x=x, y=y["q50"], mode="lines", line=dict(color="#7FA7FF", width=1.6, dash="dot"),
+                             name="Median", hovertemplate="Median: %{y:,.0f}<extra></extra>"))

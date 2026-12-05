@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -130,6 +131,10 @@ def sidebar_params(show_scenario: bool = False) -> tuple[SessionParams, LevelPar
                   on_change=lambda: _set_flag("mmt", st.session_state["w_mmt"]),
                   help="PROT/EXT/STD aus reference/mmt_reference.yaml statt eigener Berechnung "
                        "(eintragen auf der Seite Validierung).")
+        st.toggle("Nur Sessions mit MMT-Werten auswerten", value=_get_flag("mmt_only", True), key="w_mmt_only",
+                  on_change=lambda: _set_flag("mmt_only", st.session_state["w_mmt_only"]),
+                  help="Statistik, Backtest, Sessions und Vergleichsfälle nutzen nur Tage, deren Levels aus "
+                       "MMT eingetragen sind – keine angenäherten Levels aus der Historie.")
         if show_scenario:
             k = st.slider("Akzeptanz: K 15m-Closes", 1, 6, sc.accept_bars, key="w_k")
             re_ = st.radio("Rücklauf in IVB", ["close_1m", "touch", "close_15m"],
@@ -218,7 +223,7 @@ def page_setup(title: str, icon: str = "📈") -> None:
     st.set_page_config(page_title=f"IVB · {title}", page_icon=icon, layout="wide")
     st.markdown(
         """<style>
-        .block-container {padding-top: 1.2rem; padding-bottom: 1rem; max-width: 1600px;}
+        .block-container {padding-top: 2.6rem; padding-bottom: 1rem; max-width: 1600px;}
         [data-testid="stMetricValue"] {font-size: 1.35rem;}
         .warn-small {color:#FFB74D; font-weight:600;}
         </style>""", unsafe_allow_html=True)
@@ -239,3 +244,70 @@ def display_tz() -> str:
 def session_tz_and_len(sp: SessionParams) -> tuple[str, int]:
     tz, _, length = session_bounds(sp)
     return tz, length
+
+
+# --------------------------------------------------------------------------- Ereignisse / Szenarien
+
+@st.cache_data(show_spinner="Baue Minuten-Matrizen …", max_entries=4)
+def _matrices(hv: float, live_last: str, sp: SessionParams, _bars: pd.DataFrame, _days: pd.DatetimeIndex):
+    from .scenarios import build_matrices
+    return build_matrices(_bars, sp, _days)
+
+
+def _ref_version() -> float:
+    from .validation import REF_PATH
+    return REF_PATH.stat().st_mtime if REF_PATH.exists() else 0.0
+
+
+@st.cache_data(show_spinner="Berechne Ereignisse und Szenarien …", max_entries=16)
+def _events(hv: float, live_last: str, rv: float, mmt: bool, sp: SessionParams, lp: LevelParams,
+            sc: ScenarioParams, _lv: pd.DataFrame, _bars: pd.DataFrame):
+    from .scenarios import session_events
+    mx = _matrices(hv, live_last, sp, _bars, _lv.index)
+    return session_events(mx, _lv, sc, sp.ivb_minutes)
+
+
+def analysis(sp: SessionParams, lp: LevelParams, sc: ScenarioParams, bars: pd.DataFrame,
+             live: pd.DataFrame):
+    """(Levels inkl. MMT-Werten, Ereignis-Tabelle, Minuten-Matrizen) – gecacht."""
+    live_last = live["ts"].iloc[-1].isoformat() if len(live) else ""
+    lv = levels_for_display(sp, lp, bars, live)
+    ev = _events(hist_version(), live_last, _ref_version(), use_mmt(), sp, lp, sc, lv, bars)
+    mx = _matrices(hist_version(), live_last, sp, bars, lv.index)
+    return lv, ev, mx
+
+
+def stats_params() -> dict:
+    return get_cfg().get("stats", {"min_cases": 30, "confluence_usd": 150})
+
+
+def mmt_only() -> bool:
+    return _get_flag("mmt_only", True)
+
+
+def basis(lv: pd.DataFrame, ev: pd.DataFrame) -> pd.DatetimeIndex:
+    """Sessions, die in Auswertungen eingehen: abgeschlossen und – falls „nur MMT“ – mit MMT-Levels."""
+    ok = ev["complete"].to_numpy(bool) & lv["prot_up"].reindex(ev.index).notna().to_numpy()
+    if mmt_only():
+        src = lv["level_src"].reindex(ev.index).astype(str) if "level_src" in lv else pd.Series("", index=ev.index)
+        ok &= src.str.startswith("MMT").to_numpy()
+    else:
+        ok &= lv["ext_avg_up"].reindex(ev.index).notna().to_numpy()
+    return ev.index[ok]
+
+
+def basis_caption(idx: pd.DatetimeIndex) -> str:
+    if len(idx) == 0:
+        return "Keine Sessions in der Datenbasis."
+    what = "Sessions mit MMT-Werten" if mmt_only() else "Sessions der Historie (Levels teils angenähert)"
+    return f"Datenbasis: {len(idx)} {what} ({idx.min():%d.%m.%Y} – {idx.max():%d.%m.%Y})"
+
+
+def fmt_table(df: pd.DataFrame, fmts: dict[str, str]) -> pd.DataFrame:
+    """Zahlen als Text formatieren (fehlende Werte als „–“)."""
+    out = df.copy()
+    for c, f in fmts.items():
+        if c in out:
+            out[c] = [("–" if v is None or (isinstance(v, float) and not np.isfinite(v)) else f.format(v))
+                      for v in out[c]]
+    return out
