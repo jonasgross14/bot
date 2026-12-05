@@ -26,6 +26,12 @@ streamlit run app.py
 Die App läuft auf `http://localhost:8501`. Adresse und Port stehen in `.streamlit/config.toml`
 (`address = "0.0.0.0"`, `port = 8501`).
 
+### Statische Version (ohne Server)
+
+`python scripts/export_html.py export/index.html` erzeugt eine einzelne HTML-Datei mit allen Seiten als Tabs
+(Stand der Daten beim Export, Basis = Sessions mit MMT-Werten). Die Datei läuft offline in jedem Browser,
+auch auf dem iPad; sie ist ein Schnappschuss und muss nach neuen MMT-Werten neu erzeugt werden.
+
 ### Zugriff vom iPad (gleiches WLAN)
 
 1. IP des Rechners herausfinden:
