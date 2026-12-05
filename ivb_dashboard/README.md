@@ -28,9 +28,13 @@ Die App läuft auf `http://localhost:8501`. Adresse und Port stehen in `.streaml
 
 ### Statische Version (ohne Server)
 
-`python scripts/export_html.py export/index.html` erzeugt eine einzelne HTML-Datei mit allen Seiten als Tabs
-(Stand der Daten beim Export, Basis = Sessions mit MMT-Werten). Die Datei läuft offline in jedem Browser,
-auch auf dem iPad; sie ist ein Schnappschuss und muss nach neuen MMT-Werten neu erzeugt werden.
+`python scripts/export_html.py export/index.html` erzeugt eine einzelne HTML-Datei (ca. 1,3 MB, ohne Server).
+Der Reiter **Chart** rechnet im Browser: Tag und Uhrzeit wählen (Regler, ▶ spielt die Session ab), dann werden
+Status, Vergleichs-Sessions (nur frühere Tage), die Quote je Level und der Fächer „Hälfte / die meisten Vergleichsfälle
+waren hier“ neu bestimmt. Basis wahlweise die MMT-Sessions oder die ganze Historie (Levels angenähert, die K Sessions
+mit der ähnlichsten Lage). Quote je Level = Anteil der Vergleichs-Sessions, die das Level bis zur gewählten Uhrzeit
+noch nicht berührt hatten und es danach bis Session-Ende erreichten. Die Datei ist ein Schnappschuss der Daten und
+muss nach neuen Daten oder MMT-Werten neu erzeugt werden.
 
 ### Zugriff vom iPad (gleiches WLAN)
 
