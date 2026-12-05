@@ -7,7 +7,8 @@ import streamlit as st
 
 from ivb import app_state as A
 from ivb.scenarios import SCENARIOS
-from ivb.stats import confluence, fade_at_ext, level_reactions, time_to_targets
+from ivb.patterns import level_vs_random
+from ivb.stats import confluence, fade_at_ext, level_reactions, time_to_targets, wilson
 
 A.data_panel()
 sp, lp, sc = A.sidebar_params(show_scenario=True)
@@ -108,6 +109,24 @@ with cB:
                       title="Nach Berührung: weiter oder zurück?", xaxis=dict(ticksuffix=" %"),
                       yaxis=dict(autorange="reversed"), legend=dict(orientation="h", y=-0.12))
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+
+# ------------------------------------------------------------------ Level gegen Zufall
+st.subheader("Halten die Levels besser als Zufall?")
+r_w = st.slider("Drehung / Durchbruch messen ab (IVB-Breiten)", 0.1, 1.0, 0.25, 0.05, key="s_rw",
+                help="Gehalten = nach der ersten Berührung dreht der Preis diese Strecke zurück, bevor er dieselbe "
+                     "Strecke durch das Level läuft.")
+
+
+@st.cache_data(show_spinner="Vergleiche mit Zufallslevels …", max_entries=16)
+def _lvr(key, r_w, _mx, _lv, _sel):
+    return level_vs_random(_mx, _lv, _sel, r_w)
+
+
+lvr = _lvr((A.hist_version(), A._ref_version(), A.use_mmt(), sp, lp, tuple(sel[[0, -1]]), len(sel)), r_w, mx, lv, sel)
+st.dataframe(A.fmt_table(lvr, {"Berührungen": "{:.0f}", "hält %": "{:.1f}", "Zufall hält %": "{:.1f}",
+                               "Vorteil pp": "{:+.1f}", "z": "{:+.1f}"}), hide_index=True, width="stretch")
+st.caption("Zufall = dieselbe Messung an Level ± 0,25 / 0,5 IVB-Breiten in denselben Sessions. "
+           "Vorteil = Differenz in Prozentpunkten. Erst ab |z| ≥ 2 ist der Unterschied wahrscheinlich kein Zufall.")
 
 # ------------------------------------------------------------------ Fade / Zeit bis Ziel
 c3, c4 = st.columns([1, 1.3])

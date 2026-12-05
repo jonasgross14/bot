@@ -74,6 +74,27 @@ else:
                      .style.format({"Ø |Diff| $": "{:,.0f}", "Ø |Diff| %": "{:.2f}", "max |Diff| $": "{:,.0f}"}),
                      width="stretch", hide_index=True)
 
+# ------------------------------------------------------------------ Annäherung vs. MMT
+with st.expander("Reicht die eigene Annäherung für die Statistik?", expanded=False):
+    from ivb.scenarios import build_matrices, session_events
+    from ivb.stats import source_agreement
+    from ivb.validation import apply_mmt
+    lvm = apply_mmt(lv, ref) if ref else None
+    if lvm is None:
+        st.info("Noch keine MMT-Werte.")
+    else:
+        mdays = lvm.index[lvm["level_src"].str.startswith("MMT") & lvm["complete"]]
+        if len(mdays):
+            mxs = build_matrices(bars, sp, mdays)
+            ag, same = source_agreement(session_events(mxs, lv.loc[mdays], sc), session_events(mxs, lvm.loc[mdays], sc),
+                                        mdays)
+            st.markdown(f"An **{len(mdays)} MMT-Tagen**: gleiches Szenario an **{same * 100:.0f} %** der Tage.")
+            st.dataframe(A.fmt_table(ag, {"gleich (ja/nein) %": "{:.0f}", "Ø Zeitdifferenz min": "{:.1f}"}),
+                         hide_index=True, width="stretch")
+            st.caption("„gleich“ = an wie viel % der Tage beide Varianten übereinstimmen, ob das Level berührt "
+                       "wurde. Liegt das dauerhaft nahe 100 %, ist die ganze Historie mit angenäherten Levels "
+                       "für Statistik brauchbar.")
+
 # ------------------------------------------------------------------ MMT-Werte eintragen
 st.subheader("MMT-Werte eintragen")
 st.caption("Täglich die Werte aus dem MMT-Indikator ablesen und hier eintragen. Eine Seite genügt – "

@@ -94,6 +94,7 @@ Varianten der EXT-Statistik:
 |---|---|
 | 📈 Heute | Schlagzeile (Lage + Wahrscheinlichkeit für das nächste Ziel), Kennzahlen (Breite, Perzentil, PD-Lage, Status, Level-Quelle), Level-Liste mit Berührungs-Wahrscheinlichkeit bis Session-Ende, 5m-Chart mit Prognose-Fächer aus Vergleichs-Sessions, Szenario-Quoten A–G, Quoten für EXT AVG/STD-1/STD-2 mit Median-Zeit, Rücklauf in die IVB. Vergangene Tage mit Uhrzeit-Regler (ohne Blick in die Zukunft), optional „Rest der Session zeigen“. |
 | 📊 Statistik | Filter (Zeitraum, Quintil, Wochentag, PD-Lage, Konfluenz), Szenario-Häufigkeit, Verhalten an jedem Level (berührt / weiter / zurück in IVB), Fade-Quote an EXT AVG, Zeit vom PROT-Stich bis zum Ziel, Stabilität je Jahr. |
+| 🔍 Muster | Abpraller an einem Level mit Toleranz und Bestätigung (keine/1m/5m/15m-Close zurück): Trefferquote 1R/2R vor SL, Ø R, MFE – immer gegen Zufallslevels (Level ± 0,25/0,5 IVB-Breiten) in denselben Sessions, mit 95-%-Bereich und z-Wert. Muster-Suche über alle Kombinationen mit In-/Out-of-Sample. |
 | 🧪 Backtest | Regeln B/C/D, 1m-Ausführung, Kosten in R, In-/Out-of-Sample, Equity in R, Trade-Liste mit Mini-Chart. |
 | 🗂️ Sessions | Alle Sessions mit Levels und Szenario, filter- und sortierbar, CSV, Chart per Klick. |
 | ✅ Validierung | Levels der letzten Sessions, Abgleich mit MMT, **MMT-Werte eintragen**. |

@@ -56,6 +56,8 @@ def level_reactions(ev: pd.DataFrame) -> pd.DataFrame:
             else:
                 row["Weiter zum nächsten %"] = np.nan
             row["Zurück in IVB %"] = ((last_in > t) & hit).sum() / k * 100 if k else np.nan
+            lo, hi = wilson(hit.sum(), n)
+            row["Berührt KI"] = f"{lo * 100:.0f}–{hi * 100:.0f}" if n else "–"
             row["Median Minute"] = float(np.median(t[hit])) if k else np.nan
             rows.append(row)
     return pd.DataFrame(rows)
@@ -93,7 +95,48 @@ def fade_at_ext(ev: pd.DataFrame) -> pd.DataFrame:
         k = int(hit.sum())
         back = (ev["t_last_in"].to_numpy() > t) & hit
         s1 = (ev[f"t_std1_{side}"].to_numpy() >= t) & hit
+        lo, hi = wilson(back.sum(), k)
         rows.append({"Seite": "UP" if side == "up" else "DN", "EXT AVG berührt": k,
                      "Fade zurück in IVB %": back.sum() / k * 100 if k else np.nan,
+                     "Fade KI": f"{lo * 100:.0f}–{hi * 100:.0f}" if k else "–",
                      "weiter bis STD-1 %": s1.sum() / k * 100 if k else np.nan})
     return pd.DataFrame(rows)
+
+
+# --------------------------------------------------------------------------- Unsicherheit
+
+def wilson(k: float, n: float, z: float = 1.96) -> tuple[float, float]:
+    """95-%-Konfidenzintervall (Wilson) für eine Quote k/n. (nan, nan) bei n = 0."""
+    if not n:
+        return np.nan, np.nan
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return max(0.0, c - h), min(1.0, c + h)
+
+
+def fmt_ci(k: float, n: float) -> str:
+    """„47 % (35–59)“ bzw. „–“."""
+    if not n:
+        return "–"
+    lo, hi = wilson(k, n)
+    return f"{k / n * 100:.0f} % ({lo * 100:.0f}–{hi * 100:.0f})"
+
+
+# --------------------------------------------------------------------------- Annäherung vs. MMT
+
+def source_agreement(ev_calc: pd.DataFrame, ev_mmt: pd.DataFrame, days) -> tuple[pd.DataFrame, float]:
+    """Stimmen Ereignisse mit angenäherten Levels mit denen aus MMT-Levels überein?"""
+    a, m = ev_calc.loc[days], ev_mmt.loc[days]
+    rows = []
+    for side in SIDES:
+        for key in LADDER_FULL:
+            c = f"t_{key}_{side}"
+            ta, tm = a[c] >= 0, m[c] >= 0
+            both = (a[c] >= 0) & (m[c] >= 0)
+            rows.append({"Level": f"{LEVEL_NAMES[key]} {'UP' if side == 'up' else 'DN'}",
+                         "MMT berührt": int(tm.sum()), "Annäherung berührt": int(ta.sum()),
+                         "gleich (ja/nein) %": (ta == tm).mean() * 100,
+                         "Ø Zeitdifferenz min": (a.loc[both, c] - m.loc[both, c]).abs().mean() if both.any() else np.nan})
+    return pd.DataFrame(rows), float((a["scenario"] == m["scenario"]).mean())

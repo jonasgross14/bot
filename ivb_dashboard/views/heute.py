@@ -7,7 +7,7 @@ import streamlit as st
 from ivb import app_state as A
 from ivb.charts import LEVEL_STYLE, add_fan, session_chart
 from ivb.scenarios import SCENARIOS, conditional, fan, status_text, touch_probability
-from ivb.stats import analogs
+from ivb.stats import analogs, wilson
 
 A.data_panel()
 sp, lp, sc = A.sidebar_params(show_scenario=True)
@@ -80,6 +80,14 @@ def pct(p) -> str:
     return "–" if p is None or not np.isfinite(p) else f"{p * 100:.0f} %"
 
 
+def ci(p) -> str:
+    """95-%-Bereich zur Quote p bei n Vergleichsfällen."""
+    if p is None or not np.isfinite(p) or not n:
+        return ""
+    lo, hi = wilson(round(p * n), n)
+    return f"{lo * 100:.0f}–{hi * 100:.0f} %"
+
+
 # ------------------------------------------------------------------ Schlagzeile
 def where_text() -> str:
     hi, lo = row["ivb_high"], row["ivb_low"]
@@ -103,7 +111,7 @@ if target and n:
     p, med, _ = touch_probability(sub, target, M)
     lab = LEVEL_STYLE[target][0]
     st.markdown(f"<div style='font-size:1.35rem;color:#9AA4B2'>{lab} ({row[target]:,.0f}) bis Session-Ende: "
-                f"<b style='color:#E6E6E6'>{pct(p)}</b>"
+                f"<b style='color:#E6E6E6'>{pct(p)}</b> <span style='font-size:1rem'>(95 %: {ci(p)})</span>"
                 f"{' · Median ' + str(int(med)) + ' min' if np.isfinite(med) else ''} "
                 f"<span style='font-size:0.95rem'>· aus {n} vergleichbaren Sessions"
                 f"{' ⚠️ unter ' + str(MIN_CASES) + ' Fälle' if few else ''}</span></div>",
@@ -142,8 +150,8 @@ for col in order:
     elif tcol in sub:
         p, med, _ = touch_probability(sub, col, M)
         right_txt = (f"<b style='font-size:1.1rem'>{pct(p)}</b>"
-                     f"<br><span style='color:#7A8290;font-size:0.75rem'>"
-                     f"{'Median ' + str(int(med)) + ' min' if np.isfinite(med) else ''}</span>")
+                     f"<br><span style='color:#7A8290;font-size:0.75rem'>{ci(p)}"
+                     f"{' · Median ' + str(int(med)) + ' min' if np.isfinite(med) else ''}</span>")
         extra[col] = f"  · {pct(p)}"
     else:
         right_txt = ""
@@ -195,7 +203,7 @@ with c1:
     cnt = sub["scenario"].value_counts().reindex(list(SCENARIOS)).fillna(0).astype(int)
     fig = go.Figure(go.Bar(x=sc_.values * 100, y=sc_.index, orientation="h",
                            marker_color=["#5C6BC0", "#26A69A", "#FFA726", "#EF5350", "#AB47BC", "#8D6E63", "#78909C"],
-                           text=[f"{v * 100:.0f} %  (n={c})" for v, c in zip(sc_.values, cnt.values)],
+                           text=[f"{v * 100:.0f} %  ({ci(v)}, n={c})" for v, c in zip(sc_.values, cnt.values)],
                            textposition="outside"))
     fig.update_layout(template="plotly_dark", paper_bgcolor="#0E1117", plot_bgcolor="#0E1117", height=300,
                       margin=dict(l=10, r=60, t=30, b=10), title="Szenario bis Session-Ende",
@@ -207,11 +215,13 @@ with c2:
     for key, name in [("ext_avg", "EXT AVG"), ("std1", "STD-1"), ("std2", "STD-2")]:
         for s_, sn in [("up", "UP"), ("dn", "DN")]:
             done = 0 <= e[f"t_{key}_{s_}"] < M
-            rows.append({"Ziel": f"{name} {sn}", "Wahrscheinlichkeit": "✓ erreicht" if done else pct(cond[f"p_{key}_{s_}"]),
+            pk = cond[f"p_{key}_{s_}"]
+            rows.append({"Ziel": f"{name} {sn}", "Wahrscheinlichkeit": "✓ erreicht" if done else pct(pk),
+                         "95 %-Bereich": "" if done else ci(pk),
                          "Median bis Ziel": "–" if done or not np.isfinite(cond[f"med_{key}_{s_}"])
                          else f"{cond[f'med_{key}_{s_}']:.0f} min"})
-    rows.append({"Ziel": "Rücklauf in die IVB (1m-Close)", "Wahrscheinlichkeit": pct(cond["p_return"]),
-                 "Median bis Ziel": ""})
+    rows.append({"Ziel": "Rücklauf in IVB", "Wahrscheinlichkeit": pct(cond["p_return"]),
+                 "95 %-Bereich": ci(cond["p_return"]), "Median bis Ziel": ""})
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
     st.caption(f"Fallzahl je Zeile: {n}. Zeit = Minuten ab {clock(day, M)} (nur Sessions, die das Ziel "
                "erst danach erreichten).")
