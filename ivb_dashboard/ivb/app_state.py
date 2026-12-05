@@ -126,6 +126,10 @@ def sidebar_params(show_scenario: bool = False) -> tuple[SessionParams, LevelPar
         ddof = st.radio("Standardabweichung", [1, 0], index=0 if lp.ext_ddof == 1 else 1,
                         format_func=lambda d: "Stichprobe (n−1)" if d == 1 else "Population (n)",
                         horizontal=True, key="w_ddof")
+        st.toggle("MMT-Werte verwenden, wo eingetragen", value=_get_flag("mmt", True), key="w_mmt",
+                  on_change=lambda: _set_flag("mmt", st.session_state["w_mmt"]),
+                  help="PROT/EXT/STD aus reference/mmt_reference.yaml statt eigener Berechnung "
+                       "(eintragen auf der Seite Validierung).")
         if show_scenario:
             k = st.slider("Akzeptanz: K 15m-Closes", 1, 6, sc.accept_bars, key="w_k")
             re_ = st.radio("Rücklauf in IVB", ["close_1m", "touch", "close_15m"],
@@ -143,6 +147,30 @@ def sidebar_params(show_scenario: bool = False) -> tuple[SessionParams, LevelPar
                  ext_include_zero=zero, ext_ddof=ddof)
     _set("sp", sp), _set("lp", lp), _set("sc", sc)
     return sp, lp, sc
+
+
+def _get_flag(name: str, default: bool) -> bool:
+    return st.session_state.setdefault("_flags", {}).get(name, default)
+
+
+def _set_flag(name: str, value: bool) -> None:
+    st.session_state.setdefault("_flags", {})[name] = value
+
+
+def use_mmt() -> bool:
+    return _get_flag("mmt", True)
+
+
+def levels_for_display(sp: SessionParams, lp: LevelParams, bars: pd.DataFrame,
+                       live: pd.DataFrame) -> pd.DataFrame:
+    """Berechnete Levels, an Tagen mit eingetragenen MMT-Werten durch diese ersetzt (falls aktiviert)."""
+    from .validation import apply_mmt, load_reference
+    lv = sessions_and_levels(sp, lp, bars, live)
+    if use_mmt():
+        return apply_mmt(lv, load_reference())
+    out = lv.copy()
+    out["level_src"] = "berechnet"
+    return out
 
 
 def data_panel() -> None:

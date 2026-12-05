@@ -1,7 +1,6 @@
 # Referenzwerte aus dem MMT-Indikator "IVB & Extension Levels v3.2.5"
 # (Session 14:30–21:00 UTC, Calibration Depth 10, Protection Reliability 80 %).
-# Abgelesen aus 15m-Screenshots (binancef btc/usd). Nicht gezeichnete Levels fehlen.
-# Weitere Tage einfach im selben Format ergänzen.
+# Abgelesen aus Screenshots bzw. in der App eingetragen. Nicht gezeichnete Levels fehlen.
 '2026-11-15':
   ivb_high: 65000
   ivb_mid: 64716.7

@@ -97,8 +97,14 @@ Varianten der EXT-Statistik:
 ### MMT-Abgleich
 
 Referenzwerte stehen in `reference/mmt_reference.yaml` (Format: Datum → Level → Preis).
-Weitere Tage einfach ergänzen; die Seite *Validierung* zeigt Differenzen in $ und %
-und welche EXT-Variante den MMT-Werten am nächsten kommt.
+Die Seite *Validierung* zeigt Differenzen in $ und % und welche EXT-Variante den MMT-Werten
+am nächsten kommt.
+
+**Täglich eintragen:** Seite *Validierung* → „MMT-Werte eintragen“: Session wählen, Seite (UP/DN),
+PROT, EXT AVG, STD-1 (optional STD-2) aus dem MMT-Indikator eintippen, speichern. Eine Seite genügt,
+MMT zeichnet PROT und EXT symmetrisch. Ist unter ⚙️ Definitionen „MMT-Werte verwenden“ an (Standard),
+nutzen Chart und Levels an diesen Tagen die MMT-Werte, sonst die eigene Berechnung.
+Über „Referenzdatei“ lässt sich die Datei herunterladen und weitergeben.
 
 ---
 

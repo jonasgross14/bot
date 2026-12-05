@@ -4,7 +4,8 @@ import streamlit as st
 
 from ivb import app_state as A
 from ivb.charts import session_chart
-from ivb.validation import LABELS, compare, load_reference, variant_scan
+from ivb.validation import (LABELS, REF_PATH, compare, delete_entry, load_reference, mmt_factors,
+                            save_entry, variant_scan)
 
 A.data_panel()
 sp, lp, sc = A.sidebar_params()
@@ -73,11 +74,53 @@ else:
                      .style.format({"Ø |Diff| $": "{:,.0f}", "Ø |Diff| %": "{:.2f}", "max |Diff| $": "{:,.0f}"}),
                      width="stretch", hide_index=True)
 
+# ------------------------------------------------------------------ MMT-Werte eintragen
+st.subheader("MMT-Werte eintragen")
+st.caption("Täglich die Werte aus dem MMT-Indikator ablesen und hier eintragen. Eine Seite genügt – "
+           "MMT zeichnet PROT und EXT symmetrisch. Die App nutzt die Werte für Chart und Levels "
+           "(Schalter unter ⚙️ Definitionen) und jeder Tag verbessert die Datenbasis für den Formel-Abgleich.")
+ref_now = load_reference()
+days = list(lv.index[::-1][:30])
+c1, c2 = st.columns([2, 1])
+day = c1.selectbox("Session", days, format_func=lambda d: A.fmt_day(d) + ("  ✓ eingetragen" if d in ref_now else ""),
+                   key="mmt_day")
+side = c2.radio("Seite", ["up", "dn"], horizontal=True, format_func={"up": "UP (über IVB)", "dn": "DN (unter IVB)"}.get,
+                key="mmt_side")
+r = lv.loc[day]
+st.caption(f"IVB (berechnet): High {r['ivb_high']:,.1f} · Mid {r['ivb_mid']:,.1f} · Low {r['ivb_low']:,.1f} · "
+           f"Breite {r['ivb_width']:,.1f} – sollte exakt mit MMT übereinstimmen.")
+old = ref_now.get(day, {})
+cols_in = st.columns(4)
+vals = {}
+for col, (key, lab) in zip(cols_in, [("prot", "PROT"), ("ext_avg", "EXT AVG"), ("std1", "STD-1"), ("std2", "STD-2")]):
+    k = f"{key}_{side}"
+    vals[k] = col.number_input(f"{lab} {side.upper()}", value=old.get(k), step=0.1, format="%.1f",
+                               key=f"mmt_{k}_{day.date()}")
+f = mmt_factors({k: v for k, v in vals.items() if v is not None}, r["ivb_high"], r["ivb_low"])
+if f:
+    st.caption("Faktoren in IVB-Breiten: " + " · ".join(f"{n} {v:.4f}" for n, v in
+               [("PROT", f.get("prot")), ("EXT AVG", f.get("avg")), ("STD-Abstand", f.get("std"))] if v is not None))
+b1, b2, b3 = st.columns(3)
+if b1.button("💾 Speichern", type="primary", disabled=not any(v is not None for v in vals.values())):
+    save_entry(day, {**{k: v for k, v in vals.items() if v is not None},
+                     "ivb_high": r["ivb_high"], "ivb_mid": r["ivb_mid"], "ivb_low": r["ivb_low"]})
+    st.success(f"Gespeichert für {A.fmt_day(day)}.")
+    st.rerun()
+if day in ref_now and b2.button("🗑️ Eintrag löschen"):
+    delete_entry(day)
+    st.rerun()
+if REF_PATH.exists():
+    b3.download_button("⬇️ Referenzdatei", REF_PATH.read_bytes(), "mmt_reference.yaml", "text/yaml",
+                       help="Datei mit allen eingetragenen MMT-Werten – z. B. zum Weitergeben an Claude.")
+st.caption(f"{len(ref_now)} Tage mit MMT-Werten in reference/mmt_reference.yaml.")
+
 # ------------------------------------------------------------------ Chart
 st.subheader("Chart einer Session")
 dates = list(lv.index[::-1][:60])
 sel = st.selectbox("Session", dates, format_func=A.fmt_day)
-row = lv.loc[sel]
+row = A.levels_for_display(sp, lp, bars, live).loc[sel]
+if row.get("level_src", "berechnet") != "berechnet":
+    st.caption(f"Levels im Chart: {row['level_src']}")
 fig = session_chart(bars, row, A.display_tz(), length, tf=A.get_cfg()["display"]["chart_tf_minutes"],
                     title=f"BTCUSDT · {A.fmt_day(sel)} · Zeitachse {A.display_tz()}")
 st.plotly_chart(fig, width="stretch", config={"scrollZoom": True, "displaylogo": False})
